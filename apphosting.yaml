@@ -1,0 +1,19 @@
+# Firebase App Hosting Configuration
+# Reference: https://firebase.google.com/docs/app-hosting/configure
+
+# Configuration for the Node runtime environment
+runtime:
+  node:
+    version: 20
+
+# Environment variables
+env:
+  - name: NODE_ENV
+    value: production
+  - name: DATABASE_URL
+    value: "file:./prisma/dev.db"
+
+# Build settings
+build:
+  buildCommand: "npm run build --prefix backend && npm run build --prefix frontend"
+  outputDirectory: "frontend/dist"

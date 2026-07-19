@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+backend/node_modules/
+frontend/node_modules/
+
+# Build outputs
+backend/dist/
+frontend/dist/
+
+# Environment files
+.env
+.env.local
+backend/.env
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Prisma migrations lock (keep schema.prisma and dev.db)
+# Keep dev.db because it has seeded data + embeddings
+# backend/prisma/dev.db  <-- intentionally NOT ignored
+
+# Xenova model cache (will download on Render automatically)
+backend/.cache/
+frontend/.cache/
