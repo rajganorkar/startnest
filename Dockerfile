@@ -19,12 +19,11 @@ COPY . .
 # Build the React frontend production bundle
 RUN npm run build --prefix frontend
 
-# Build the TypeScript Express backend
-RUN npm run build --prefix backend
-
 # Generate Prisma Client for the production environment
-WORKDIR /app/backend
-RUN npx prisma generate
+RUN npx prisma generate --schema=backend/prisma/schema.prisma
+
+# Build the TypeScript Express backend after Prisma has generated its types
+RUN npm run build --prefix backend
 
 # Step 2: Set up the production image
 FROM node:20-slim
