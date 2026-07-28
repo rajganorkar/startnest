@@ -104,6 +104,13 @@ interface Compliance {
 }
 
 export default function App() {
+  const [token, setToken] = useState<string | null>(localStorage.getItem("token"));
+  
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    setToken(null);
+  };
+
   // Navigation & General UI State
   const [activeTab, setActiveTab] = useState<string>("home");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -162,7 +169,7 @@ export default function App() {
   // Fetch functions
   const fetchProfile = async () => {
     try {
-      const res = await fetch(`${API_BASE}/auth/profile`);
+      const res = await fetchWithAuth(`${API_BASE}/auth/profile`);
       if (res.ok) {
         const data = await res.json();
         if (data.profile) setProfile(data.profile);
@@ -191,7 +198,7 @@ export default function App() {
 
   const fetchIncubators = async () => {
     try {
-      const res = await fetch(`${API_BASE}/incubators`);
+      const res = await fetchWithAuth(`${API_BASE}/incubators`);
       if (res.ok) {
         const data = await res.json();
         setIncubators(data);
@@ -206,7 +213,7 @@ export default function App() {
 
   const fetchCart = async () => {
     try {
-      const res = await fetch(`${API_BASE}/cart`);
+      const res = await fetchWithAuth(`${API_BASE}/cart`);
       if (res.ok) {
         const data = await res.json();
         setCart(data);
@@ -218,7 +225,7 @@ export default function App() {
 
   const fetchDeadlines = async () => {
     try {
-      const res = await fetch(`${API_BASE}/deadlines`);
+      const res = await fetchWithAuth(`${API_BASE}/deadlines`);
       if (res.ok) {
         const data = await res.json();
         setDeadlines(data);
@@ -230,7 +237,7 @@ export default function App() {
 
   const fetchApplications = async () => {
     try {
-      const res = await fetch(`${API_BASE}/applications`);
+      const res = await fetchWithAuth(`${API_BASE}/applications`);
       if (res.ok) {
         const data = await res.json();
         setApplications(data);
@@ -242,7 +249,7 @@ export default function App() {
 
   const fetchCompliance = async () => {
     try {
-      const res = await fetch(`${API_BASE}/compliance`);
+      const res = await fetchWithAuth(`${API_BASE}/compliance`);
       if (res.ok) {
         const data = await res.json();
         setComplianceList(data);
@@ -267,7 +274,7 @@ export default function App() {
     };
 
     try {
-      const res = await fetch(`${API_BASE}/auth/profile`, {
+      const res = await fetchWithAuth(`${API_BASE}/auth/profile`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(updateBody)
@@ -288,7 +295,7 @@ export default function App() {
   // Cart operations
   const handleAddToCart = async (itemId: string, itemType: "SCHEME" | "INCUBATOR") => {
     try {
-      const res = await fetch(`${API_BASE}/cart`, {
+      const res = await fetchWithAuth(`${API_BASE}/cart`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ itemId, itemType })
@@ -307,7 +314,7 @@ export default function App() {
 
   const handleRemoveFromCart = async (cartId: string) => {
     try {
-      const res = await fetch(`${API_BASE}/cart/${cartId}`, {
+      const res = await fetchWithAuth(`${API_BASE}/cart/${cartId}`, {
         method: "DELETE"
       });
       if (res.ok) {
@@ -322,7 +329,7 @@ export default function App() {
   const handleCheckoutCart = async () => {
     if (cart.length === 0) return;
     try {
-      const res = await fetch(`${API_BASE}/applications/checkout`, {
+      const res = await fetchWithAuth(`${API_BASE}/applications/checkout`, {
         method: "POST",
         headers: { "Content-Type": "application/json" }
       });
@@ -341,7 +348,7 @@ export default function App() {
   // Update Application status
   const handleUpdateAppStatus = async (appId: string, status: string) => {
     try {
-      const res = await fetch(`${API_BASE}/applications/${appId}/status`, {
+      const res = await fetchWithAuth(`${API_BASE}/applications/${appId}/status`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status })
@@ -359,7 +366,7 @@ export default function App() {
   // Submit compliance
   const handleSubmitCompliance = async (compId: string) => {
     try {
-      const res = await fetch(`${API_BASE}/compliance/${compId}/status`, {
+      const res = await fetchWithAuth(`${API_BASE}/compliance/${compId}/status`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: "SUBMITTED", documentUrl: "https://startnest.io/uploads/compliance_doc.pdf" })

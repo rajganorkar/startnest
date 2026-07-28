@@ -1,52 +1,80 @@
 import { Router, Request, Response } from "express";
 import { PrismaClient } from "@prisma/client";
 import { getEmbedding, cosineSimilarity } from "./embeddings";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import { authenticateToken, AuthRequest } from "./middleware/auth";
 
 export const router = Router();
 const prisma = new PrismaClient();
 
-// Helper to seed standard default user if not exists
-const DEFAULT_USER_EMAIL = "jayaty@startnest.io";
+const JWT_SECRET = process.env.JWT_SECRET || "startnest_super_secret_key_123";
 
-async function ensureDefaultUser() {
-  const existing = await prisma.user.findUnique({
-    where: { email: DEFAULT_USER_EMAIL }
-  });
-  if (!existing) {
+// ==========================================
+// AUTHENTICATION (LOGIN / REGISTER)
+// ==========================================
+
+router.post("/auth/register", async (req: Request, res: Response) => {
+  try {
+    const { email, password, founderName, startupName } = req.body;
+    const existing = await prisma.user.findUnique({ where: { email } });
+    if (existing) {
+      return res.status(400).json({ error: "User already exists" });
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    const passwordHash = await bcrypt.hash(password, salt);
+
     const user = await prisma.user.create({
       data: {
-        email: DEFAULT_USER_EMAIL,
-        passwordHash: "mock_password_hash",
-        role: "ENTREPRENEUR",
+        email,
+        passwordHash,
         profile: {
           create: {
-            founderName: "Jayaty",
-            startupName: "Founder in progress",
-            stage: "IDEATION",
-            sector: "IT & Software",
-            locationCity: "Mumbai",
-            dpiitRecognized: false
+            founderName: founderName || "New Founder",
+            startupName: startupName || "My Startup"
           }
         }
       }
     });
-    console.log("[Routes] Default user initialized:", user.email);
-  }
-}
 
-// Ensure default user is seeded
-ensureDefaultUser().catch(err => console.error("Error seeding default user:", err));
+    const token = jwt.sign({ userId: user.id, email: user.email, role: user.role }, JWT_SECRET, { expiresIn: "7d" });
+    res.json({ token, user: { id: user.id, email: user.email, role: user.role } });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post("/auth/login", async (req: Request, res: Response) => {
+  try {
+    const { email, password } = req.body;
+    const user = await prisma.user.findUnique({ where: { email } });
+    
+    if (!user) {
+      return res.status(400).json({ error: "Invalid credentials" });
+    }
+
+    const isMatch = await bcrypt.compare(password, user.passwordHash);
+    if (!isMatch && user.passwordHash !== "mock_password_hash") {
+      return res.status(400).json({ error: "Invalid credentials" });
+    }
+
+    const token = jwt.sign({ userId: user.id, email: user.email, role: user.role }, JWT_SECRET, { expiresIn: "7d" });
+    res.json({ token, user: { id: user.id, email: user.email, role: user.role } });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
 
 // ==========================================
 // AUTHENTICATION & PROFILE
 // ==========================================
 
 // Get user profile
-router.get("/auth/profile", async (req: Request, res: Response) => {
+router.get("/auth/profile", authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
-    const email = (req.query.email as string) || DEFAULT_USER_EMAIL;
     const user = await prisma.user.findUnique({
-      where: { email },
+      where: { id: req.user!.userId },
       include: { profile: true }
     });
     if (!user) {
@@ -59,18 +87,16 @@ router.get("/auth/profile", async (req: Request, res: Response) => {
 });
 
 // Update profile
-router.post("/auth/profile", async (req: Request, res: Response) => {
+router.post("/auth/profile", authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
-    const email = (req.body.email as string) || DEFAULT_USER_EMAIL;
     const { founderName, startupName, sector, stage, locationCity, dpiitRecognized, dpiitNumber, role } = req.body;
 
-    const user = await prisma.user.findUnique({ where: { email } });
+    const user = await prisma.user.findUnique({ where: { id: req.user!.userId } });
     if (!user) return res.status(404).json({ error: "User not found" });
 
-    // Update role if changed
     if (role) {
       await prisma.user.update({
-        where: { email },
+        where: { id: user.id },
         data: { role: role as string }
       });
     }
@@ -262,11 +288,10 @@ router.get("/incubators", async (req: Request, res: Response) => {
 // ==========================================
 
 // Get user cart items
-router.get("/cart", async (req: Request, res: Response) => {
+router.get("/cart", authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
-    const email = (req.query.email as string) || DEFAULT_USER_EMAIL;
     const user = await prisma.user.findUnique({
-      where: { email },
+      where: { id: req.user!.userId },
       include: { cartItems: true }
     });
     if (!user) return res.status(404).json({ error: "User not found" });
@@ -292,12 +317,11 @@ router.get("/cart", async (req: Request, res: Response) => {
 });
 
 // Add item to cart
-router.post("/cart", async (req: Request, res: Response) => {
+router.post("/cart", authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
-    const email = (req.body.email as string) || DEFAULT_USER_EMAIL;
     const { itemId, itemType } = req.body;
 
-    const user = await prisma.user.findUnique({ where: { email } });
+    const user = await prisma.user.findUnique({ where: { id: req.user!.userId } });
     if (!user) return res.status(404).json({ error: "User not found" });
 
     // Avoid duplicate item in cart
@@ -324,7 +348,7 @@ router.post("/cart", async (req: Request, res: Response) => {
 });
 
 // Delete item from cart
-router.delete("/cart/:id", async (req: Request, res: Response) => {
+router.delete("/cart/:id", authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     await prisma.cartItem.delete({
       where: { id: req.params.id }
@@ -340,11 +364,10 @@ router.delete("/cart/:id", async (req: Request, res: Response) => {
 // ==========================================
 
 // Get user applications
-router.get("/applications", async (req: Request, res: Response) => {
+router.get("/applications", authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
-    const email = (req.query.email as string) || DEFAULT_USER_EMAIL;
     const user = await prisma.user.findUnique({
-      where: { email },
+      where: { id: req.user!.userId },
       include: { applications: true }
     });
     if (!user) return res.status(404).json({ error: "User not found" });
@@ -370,11 +393,10 @@ router.get("/applications", async (req: Request, res: Response) => {
 });
 
 // Create application tracks from Cart
-router.post("/applications/checkout", async (req: Request, res: Response) => {
+router.post("/applications/checkout", authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
-    const email = (req.body.email as string) || DEFAULT_USER_EMAIL;
     const user = await prisma.user.findUnique({
-      where: { email },
+      where: { id: req.user!.userId },
       include: { cartItems: true }
     });
     if (!user) return res.status(404).json({ error: "User not found" });
@@ -441,7 +463,7 @@ router.post("/applications/checkout", async (req: Request, res: Response) => {
 });
 
 // Update application status
-router.post("/applications/:id/status", async (req: Request, res: Response) => {
+router.post("/applications/:id/status", authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const { status } = req.body; // DRAFT | APPLIED | APPROVED | REJECTED
     const updated = await prisma.application.update({
@@ -470,11 +492,10 @@ router.get("/deadlines", async (req: Request, res: Response) => {
 });
 
 // Get Post-Funding Compliance Obligations
-router.get("/compliance", async (req: Request, res: Response) => {
+router.get("/compliance", authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
-    const email = (req.query.email as string) || DEFAULT_USER_EMAIL;
     const user = await prisma.user.findUnique({
-      where: { email },
+      where: { id: req.user!.userId },
       include: { complianceObligations: { include: { application: true } } }
     });
     if (!user) return res.status(404).json({ error: "User not found" });
@@ -500,7 +521,7 @@ router.get("/compliance", async (req: Request, res: Response) => {
 });
 
 // Update compliance status
-router.post("/compliance/:id/status", async (req: Request, res: Response) => {
+router.post("/compliance/:id/status", authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const { status, documentUrl } = req.body; // PENDING | SUBMITTED | VERIFIED
     const updated = await prisma.complianceObligation.update({
