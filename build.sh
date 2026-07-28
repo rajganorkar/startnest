@@ -3,7 +3,7 @@ set -e
 
 echo "=== [1/6] Installing backend dependencies ==="
 cd backend
-npm install
+npm install --include=dev
 
 echo "=== [2/6] Installing sharp for Linux ==="
 npm install --platform=linux --arch=x64 sharp || echo "Sharp install skipped"
