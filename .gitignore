@@ -36,3 +36,5 @@ Thumbs.db
 # Xenova model cache (will download on Render automatically)
 backend/.cache/
 frontend/.cache/
+
+.vercel

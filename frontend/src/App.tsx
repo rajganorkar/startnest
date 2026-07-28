@@ -23,8 +23,8 @@ import {
 } from "lucide-react";
 import L from "leaflet";
 
-// API URL Prefix
-const API_BASE = "/api";
+// API URL Prefix — use VITE_API_URL env var for production, fallback to "/api" for local dev
+const API_BASE = import.meta.env.VITE_API_URL || "/api";
 
 interface UserProfile {
   founderName: string;

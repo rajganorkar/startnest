@@ -1,8 +1,9 @@
 services:
   - type: web
-    name: startnest
+    name: startnest-api
     runtime: node
     plan: free
+    region: singapore
     buildCommand: bash build.sh
     startCommand: node backend/dist/server.js
     envVars:
@@ -10,7 +11,3 @@ services:
         value: production
       - key: PORT
         value: 10000
-    disk:
-      name: startnest-db
-      mountPath: /opt/render/project/src/backend/prisma
-      sizeGB: 1
