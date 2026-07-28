@@ -3,6 +3,15 @@ node_modules/
 backend/node_modules/
 frontend/node_modules/
 
+# pnpm store and lockfiles (should NOT be committed)
+.pnpm-store/
+pnpm-lock.yaml
+pnpm-workspace.yaml
+backend/pnpm-lock.yaml
+backend/pnpm-workspace.yaml
+frontend/pnpm-lock.yaml
+frontend/pnpm-workspace.yaml
+
 # Build outputs
 backend/dist/
 frontend/dist/
